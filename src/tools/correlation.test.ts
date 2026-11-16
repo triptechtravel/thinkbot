@@ -51,9 +51,22 @@ describe("shared helpers", () => {
 });
 
 describe("github.recentDeploys", () => {
-  it("returns only PRs merged inside the window", async () => {
-    fetchMock.mockResolvedValue(
-      respond([
+  // Answers by path, as GitHub does: the tool asks for the repo, its PRs, its
+  // commits and (on a miss) the owner's repo list. An unrouted path is a 404.
+  function github(routes: Record<string, unknown>) {
+    fetchMock.mockImplementation(async (url: string) => {
+      const path = new URL(url).pathname;
+      const hit = Object.keys(routes).find((p) => path === p);
+      return hit
+        ? respond(routes[hit])
+        : respond({ message: "Not Found" }, 404);
+    });
+  }
+
+  it("returns PRs merged and commits pushed inside the window", async () => {
+    github({
+      "/repos/example-org/web": { name: "web" },
+      "/repos/example-org/web/pulls": [
         {
           number: 482,
           title: "Change auth middleware",
@@ -75,8 +88,29 @@ describe("github.recentDeploys", () => {
           user: null,
           html_url: "u3"
         }
-      ])
-    );
+      ],
+      // The API filters commits by `since`; the merge commit is PR 482's.
+      "/repos/example-org/web/commits": [
+        {
+          sha: "6bd614a49c0ffee",
+          html_url: "c1",
+          commit: {
+            message: "fix(search): wait for the visitor\n\nBody",
+            author: { name: "Isaac", date: minsAgo(20) }
+          },
+          author: { login: "isaac" }
+        },
+        {
+          sha: "1cf30a32f",
+          html_url: "c2",
+          commit: {
+            message: "Merge pull request #482 from org/branch",
+            author: { name: "Isaac", date: minsAgo(10) }
+          },
+          author: { login: "isaac" }
+        }
+      ]
+    });
 
     const result: any = await githubTools(env()).recentDeploys.execute!(
       { repo: "web", withinMinutes: 120 },
@@ -84,18 +118,52 @@ describe("github.recentDeploys", () => {
     );
 
     // The unmerged PR and the one outside the window are both noise here.
-    expect(result.merged).toHaveLength(1);
-    expect(result.merged[0].number).toBe(482);
-    expect(result.merged[0].author).toBe("isaac");
+    expect(result.merged.map((p: any) => p.number)).toEqual([482]);
+    // A push without a PR is what a PR list never showed.
+    expect(result.pushed).toEqual([
+      {
+        sha: "6bd614a49",
+        message: "fix(search): wait for the visitor",
+        at: expect.any(String),
+        author: "isaac",
+        url: "c1"
+      }
+    ]);
+    const commitsUrl = fetchMock.mock.calls
+      .map(([u]) => String(u))
+      .find((u) => u.includes("/commits"))!;
+    expect(new URL(commitsUrl).searchParams.get("since")).toBeTruthy();
   });
 
-  it("says plainly when nothing merged, rather than returning an empty list", async () => {
-    fetchMock.mockResolvedValue(respond([]));
+  it("finds the repo a near-miss name means", async () => {
+    // A Sentry project slug ("campermate-com") for the repo "campermate.com".
+    github({
+      "/orgs/example-org/repos": [{ name: "api" }, { name: "campermate.com" }],
+      "/repos/example-org/campermate.com": { name: "campermate.com" },
+      "/repos/example-org/campermate.com/pulls": [],
+      "/repos/example-org/campermate.com/commits": []
+    });
     const result: any = await githubTools(env()).recentDeploys.execute!(
-      { repo: "x" },
+      { repo: "campermate-com" },
       {} as never
     );
-    expect(result.note).toContain("Nothing merged");
+    expect(result.repo).toBe("example-org/campermate.com");
+    expect(result.resolvedFrom).toBe("campermate-com");
+    expect(result.note).toContain("Nothing merged or pushed");
+  });
+
+  it("names similar repos when nothing matches, rather than a bare 404", async () => {
+    github({
+      "/orgs/example-org/repos": [{ name: "campermate.com" }, { name: "api" }]
+    });
+    await expect(
+      githubTools(env()).recentDeploys.execute!(
+        { repo: "campermate-web" },
+        {} as never
+      )
+    ).rejects.toThrow(
+      /No repository "campermate-web".*Similar: campermate\.com/
+    );
   });
 
   it("reports a missing token as configuration, not a crash", async () => {
@@ -119,8 +187,9 @@ describe("github.recentDeploys", () => {
   });
 
   it("can filter workflow runs to failures", async () => {
-    fetchMock.mockResolvedValue(
-      respond({
+    github({
+      "/repos/example-org/x": { name: "x" },
+      "/repos/example-org/x/actions/runs": {
         workflow_runs: [
           {
             name: "deploy",
@@ -139,8 +208,8 @@ describe("github.recentDeploys", () => {
             html_url: "u"
           }
         ]
-      })
-    );
+      }
+    });
     const result: any = await githubTools(env()).recentWorkflowRuns.execute!(
       { repo: "x", onlyFailures: true },
       {} as never
