@@ -13,7 +13,8 @@ npx wrangler dev --remote     # --remote: the AI binding has no local mode
 
 ## Model
 
-Defaults to `@cf/openai/gpt-oss-120b`, chosen for tool calling. Override
+Defaults to `@cf/deepseek-ai/deepseek-v4.1-flash-1017` (`DEFAULT_MODEL` in
+`src/config.ts`, which records why), chosen for tool calling. Override
 without a code change:
 
 ```bash

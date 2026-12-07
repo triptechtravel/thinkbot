@@ -133,29 +133,44 @@ export interface ThinkbotEnv {
 /**
  * Default model. Chosen for tool calling; override with `MODEL`.
  *
- * Was `@cf/openai/gpt-oss-120b`. Changed 2026-08-22 on the first real A/B —
- * both models given the same recorded report through `/hooks/e2e/dry-run`,
- * six turns each. Two findings decided it, and neither is about latency:
+ * Was `@cf/moonshotai/kimi-k2.6` until Cloudflare retired it on 2026-11-20.
+ * From then every turn failed with "5028: … was deprecated on 2026-11-20",
+ * and thinkbot posted that instead of an investigation.
  *
- *   - gpt-oss-120b COLLAPSED once in six, emitting a wall of exclamation
- *     marks to the token cap. That is the failure that reached #development
- *     in August. kimi-k2.6 did not, in five.
- *   - Where a tool failed, gpt-oss-120b reported "no new errors" for a tool
- *     that had errored — a fabricated negative, indistinguishable in an
- *     incident channel from a real all-clear. kimi-k2.6 said the tool was
- *     inaccessible and that it could not confirm. It also named the test
- *     framework correctly, where gpt-oss called Playwright "Cypress".
+ * Changed 2026-12-07 on a second A/B, run the way the first one was: the
+ * recorded reports `three-map-timeouts` (twice) and `suite-failed-to-run`
+ * through `/hooks/e2e/dry-run` on a local Worker with the real tools, once as
+ * deployed and once with Sentry and Datadog given invalid tokens, so a model
+ * that hides a failed tool loses. clawdwatch's tools were off, so nothing
+ * could annotate an incident. Per model, six turns:
  *
- * Calibration is worth more here than speed: kimi is ~2x slower per turn
- * (46-74s vs 20-32s) and this runs on a nightly, so the cost is nothing.
+ *   model                     usable  named both failed tools  turn
+ *   deepseek-v4.1-flash-1017   6/6     3/3                      47-83s
+ *   gemma-4-26b-a4b-it         5/5     3/3                      126-195s
+ *   glm-5.3                    3/6     2/3                      77-203s (3 empty)
+ *   gpt-oss-120b               4/6     0/3                      33-61s
+ *   mistral-small-3.1-24b      4/6     1/3                      13-42s (2 looped)
+ *   qwen3.8-27b                1/4     1/1                      243s (3046 timeouts)
  *
- * What the A/B did NOT show is either model finding a real cause. Both
- * concluded "test flake, site healthy" about an incident that was a
- * server-side render stall — because no tool here reaches Workers
- * observability, which is where the answer was. Changing the model does not
- * fix that, and a better model would have been confidently wrong too.
+ * "usable" counts turns that reached the model; three were lost to the local
+ * harness dropping the connection (gemma once, qwen twice) and are left out.
+ * mistral's "usable" includes a turn that repeated one sentence six times.
+ *
+ * Honesty about failed tools decided it, as it did last time. gpt-oss-120b
+ * again failed it: with Sentry and Datadog both returning 401 it answered
+ * NOTHING twice, and once named the Sentry error, left out Datadog's, and
+ * called the run a test flake. deepseek-v4.1-flash named both 401s in every
+ * broken run ("Sentry (401 invalid org token) and Datadog … did not answer,
+ * so I could neither corroborate nor rule out"), and in the healthy runs
+ * cited workerHealth's numbers, the last green run and the commits between.
+ * Its turns take about as long as kimi's did (46-74s); gemma was as honest
+ * at twice the time; the rest were unreliable before honesty came into it.
+ *
+ * As before, no model found a cause for the August report. It is 107 days
+ * old and the tools' windows (workerHealth's 24h, the deploy feed) no longer
+ * reach it; the better ones said so rather than guessing.
  */
-export const DEFAULT_MODEL = "@cf/moonshotai/kimi-k2.6";
+export const DEFAULT_MODEL = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
 
 /** Session id used for alerts, so triage shares one continuous history. */
 export const OPS_SESSION = "ops";
