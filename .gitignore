@@ -146,3 +146,6 @@ dist
 # VitePress build output and cache
 docs/.vitepress/dist
 docs/.vitepress/cache
+
+# Other sessions' git worktrees
+.claude/

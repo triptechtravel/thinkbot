@@ -36,7 +36,8 @@ const OUTCOME_LABEL: Record<OutboxOutcome, string> = {
 const SOURCE_LABEL: Record<OutboxSource, string> = {
   alert: "Monitoring alert",
   e2e: "E2E failure",
-  chat: "Question"
+  chat: "Question",
+  models: "AI model check"
 };
 
 const STEP_LABEL: Record<string, string> = {

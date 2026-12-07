@@ -135,7 +135,9 @@ export interface ThinkbotEnv {
  *
  * Was `@cf/moonshotai/kimi-k2.6` until Cloudflare retired it on 2026-11-20.
  * From then every turn failed with "5028: … was deprecated on 2026-11-20",
- * and thinkbot posted that instead of an investigation.
+ * and thinkbot posted that instead of an investigation. This id is on the
+ * model list (ai-models.json) that src/models/ checks daily against the
+ * catalogue; change both together, or a test fails.
  *
  * Changed 2026-12-07 on a second A/B, run the way the first one was: the
  * recorded reports `three-map-timeouts` (twice) and `suite-failed-to-run`
