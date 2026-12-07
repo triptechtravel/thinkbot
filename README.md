@@ -183,6 +183,54 @@ Findings worth keeping are written back to the incident with `annotateIncident`,
 using the short-lived signed links that arrive with the alert — so the agent
 needs no standing credential to record what it concluded.
 
+## Workers AI model retirements
+
+On 2026-11-20 Cloudflare retired two models this estate ran. The translations
+Worker kept serving English for 17 days, and thinkbot failed every
+investigation with `5028: … was deprecated on 2026-11-20`. Nothing said so.
+Two scheduled jobs now do (`src/models/`). Neither runs a model turn, so they
+keep working when thinkbot's own model is the one retired.
+
+**Daily, 20:00 UTC: the list against the catalogue.** `ai-models.json` lists
+every Workers AI model the production code runs: one entry per place an id is
+set, with the repo, the file, the constant and what it powers. Each is looked
+up in the live catalogue through the AI binding, with `include_deprecated`
+so a retired model comes back with its date instead of just vanishing. A
+model that is gone, or that carries a `planned_deprecation_date`, is posted
+with every place it is set. A future date is Cloudflare's advance notice
+(it also goes in the [Workers AI changelog](https://developers.cloudflare.com/changelog/rss/workers-ai.xml),
+about two weeks ahead last time), so the post comes daily from the day the
+date appears until the model is replaced.
+
+The same run searches each listed repo's default branch (GitHub code search,
+`GITHUB_TOKEN`) for quoted `@cf/` ids in production files, and reports ids the
+list doesn't cover and entries whose file no longer names their model. The
+list stays the source of truth: a scan can find a string, but not what breaks
+when the model behind it goes. A production file that names a model it never
+runs (an options table, a benchmark candidate) goes under `ignore`, with why.
+
+**Hourly: the runtime net.** Workers observability (`CF_ACCOUNT_ID`,
+`CF_API_TOKEN`, as for `workerHealth`) is searched for "was deprecated on" in
+any Worker's logs or errors over the last 65 minutes. Each Worker and model
+found is posted once a day while it continues, naming the model's list
+entries if it has any. This catches what the list can't: an unlisted model, a
+repo the list doesn't name.
+
+Posts go wherever unsolicited messages go (the incoming webhook's channel, or
+`SLACK_ALERT_CHANNEL` with a bot token). Each run leaves an outbox row under
+"AI model check", including the quiet ones, and the outbox is what suppresses
+repeats.
+
+**Changing a model:** edit `ai-models.json` in the same change, or the next
+daily run reports the new id as unwatched and the old entry as stale. A test
+fails when thinkbot's own source sets an id that isn't listed.
+
+**Trying it without posting:** run `wrangler dev --test-scheduled` with no
+Slack settings, then `curl "localhost:8787/__scheduled?cron=0+20+*+*+*"`
+(daily) or `?cron=7+*+*+*+*` (hourly). With nowhere to post, the message goes
+to the log. `test/integration/models.itest.ts` checks the observability query
+and the repo scan against the real APIs.
+
 ## Setup
 
 See [SETUP.md](./SETUP.md). In short: deploy the Worker, give it tokens for

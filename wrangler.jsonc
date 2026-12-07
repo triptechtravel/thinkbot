@@ -34,6 +34,11 @@
     ]
   },
 
+  // Workers AI model retirement checks (src/models/watch.ts). Keep these in
+  // step with DAILY_CRON and HOURLY_CRON there: a cron string neither matches
+  // runs nothing.
+  "triggers": { "crons": ["0 20 * * *", "7 * * * *"] },
+
   // The outbox: what the bot sent, where, and what it chose not to send.
   // Read by the Access-gated outbox page at /. Optional — without it nothing is
   // recorded. The id below is Triptech's: a fork creates its own

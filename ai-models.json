@@ -1,0 +1,122 @@
+{
+  "$comment": "The Workers AI models this deployment's production code runs, one entry per place a model id is set. Read by src/models/: a daily check posts when a listed model is retired or has a planned deprecation date in the catalogue, and when production code in a listed repo names a @cf/ model that is not here. Edit this file in the same change that adds, swaps or removes a model. `ignore` is for @cf/ ids that production files name but never run (option tables, benchmark candidates).",
+  "models": [
+    {
+      "id": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "repo": "triptechtravel/cloudflare-worker-functions",
+      "file": "moderation/src/models.ts",
+      "name": "TEXT_MODEL",
+      "powers": "moderation Worker: comp-entry brand safety and review facts"
+    },
+    {
+      "id": "@cf/meta/llama-3.2-11b-vision-instruct",
+      "repo": "triptechtravel/cloudflare-worker-functions",
+      "file": "moderation/src/photo-vision.ts",
+      "name": "MODEL",
+      "powers": "moderation Worker: POI photo description and usefulness score"
+    },
+    {
+      "id": "@cf/openai/gpt-oss-120b",
+      "repo": "triptechtravel/cloudflare-worker-functions",
+      "file": "moderation/src/review-translation.ts",
+      "name": "REVIEW_TRANSLATION_MODEL",
+      "powers": "moderation Worker: review and owner-reply translation (review-translation queue)"
+    },
+    {
+      "id": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "repo": "triptechtravel/cloudflare-worker-functions",
+      "file": "poi_tags/src/ingest/classify.ts",
+      "name": "MODEL",
+      "powers": "poi_tags Worker: classifying ingested closure and hazard notices"
+    },
+    {
+      "id": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+      "repo": "triptechtravel/cloudflare-worker-functions",
+      "file": "shared/src/document-translate.ts",
+      "name": "DOC_TRANSLATION_MODEL",
+      "powers": "long-form document translation (translations Worker CMS consumer, webhook translations RPC)"
+    },
+    {
+      "id": "@cf/meta/m2m100-1.2b",
+      "repo": "triptechtravel/cloudflare-worker-functions",
+      "file": "shared/src/translation.ts",
+      "name": "TRANSLATION_MODEL",
+      "powers": "short-text translation (translations Worker, POI fields fallback, moderation review language detection, graphql)"
+    },
+    {
+      "id": "@cf/meta/llama-4-scout-17b-16e-instruct",
+      "repo": "triptechtravel/cloudflare-worker-functions",
+      "file": "shared/src/translation.ts",
+      "name": "LLM_MODEL",
+      "powers": "LLM translation helpers in shared/src/translation.ts (graphql and the translation Workers)"
+    },
+    {
+      "id": "@cf/openai/gpt-oss-120b",
+      "repo": "triptechtravel/cloudflare-worker-functions",
+      "file": "shared/src/translation.ts",
+      "name": "UI_STRING_MODEL",
+      "powers": "app UI strings (translations /app/language), POI names, descriptions and features"
+    },
+    {
+      "id": "@cf/google/gemma-4-26b-a4b-it",
+      "repo": "triptechtravel/campermate.com",
+      "file": "lib/utilities/aiConfig.ts",
+      "name": "GEMMA_4",
+      "powers": "campermate.com AI text routes: review summary, trip tips, region content, carousel hero, itinerary generate and personalise"
+    },
+    {
+      "id": "@cf/meta/llama-4-scout-17b-16e-instruct",
+      "repo": "triptechtravel/campermate.com",
+      "file": "lib/Page/AiFeatureContent.tsx",
+      "name": "(literal)",
+      "powers": "campermate.com AI feature content on pages"
+    },
+    {
+      "id": "@cf/meta/llama-4-scout-17b-16e-instruct",
+      "repo": "triptechtravel/campermate.com",
+      "file": "lib/Search/AiGeneratedContent.tsx",
+      "name": "(literal)",
+      "powers": "campermate.com AI-generated search content"
+    },
+    {
+      "id": "@cf/meta/m2m100-1.2b",
+      "repo": "triptechtravel/campermate.com",
+      "file": "lib/utilities/translation/foreign.ts",
+      "name": "M2M_MODEL",
+      "powers": "campermate.com translation of user-generated content from other languages (comp entries)"
+    },
+    {
+      "id": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+      "repo": "triptechtravel/thinkbot",
+      "file": "src/config.ts",
+      "name": "DEFAULT_MODEL",
+      "powers": "thinkbot: triage of monitoring alerts and failed e2e runs, Slack and Telegram replies"
+    }
+  ],
+  "ignore": [
+    {
+      "id": "@cf/meta/llama-4-scout-17b-16e-instruct",
+      "repo": "triptechtravel/campermate.com",
+      "file": "lib/utilities/aiConfig.ts",
+      "why": "SCOUT is exported but no AI route runs it (AI_ROUTE_MODELS)"
+    },
+    {
+      "id": "@cf/zai-org/glm-5.3-flash",
+      "repo": "triptechtravel/campermate.com",
+      "file": "lib/utilities/aiConfig.ts",
+      "why": "MODEL_SETTINGS entry for a benchmark candidate"
+    },
+    {
+      "id": "@cf/deepseek-ai/deepseek-v4-flash-0731",
+      "repo": "triptechtravel/campermate.com",
+      "file": "lib/utilities/aiConfig.ts",
+      "why": "MODEL_SETTINGS entry for a benchmark candidate"
+    },
+    {
+      "id": "@cf/moonshotai/kimi-k2.6",
+      "repo": "triptechtravel/campermate.com",
+      "file": "lib/utilities/aiConfig.ts",
+      "why": "MODEL_SETTINGS entry for a benchmark candidate"
+    }
+  ]
+}

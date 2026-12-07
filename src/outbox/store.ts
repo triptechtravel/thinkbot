@@ -6,7 +6,7 @@
  * is a triage finding lost to a logging failure.
  */
 
-export type OutboxSource = "alert" | "e2e" | "chat";
+export type OutboxSource = "alert" | "e2e" | "chat" | "models";
 export type OutboxStep = "headline" | "finding" | "reply";
 
 /**
@@ -145,7 +145,7 @@ function parse<T>(value: string | null): T | null {
   }
 }
 
-export const SOURCES: OutboxSource[] = ["alert", "e2e", "chat"];
+export const SOURCES: OutboxSource[] = ["alert", "e2e", "chat", "models"];
 export const OUTCOMES: OutboxOutcome[] = [
   "posted",
   "silent",

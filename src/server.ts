@@ -19,6 +19,7 @@ import {
 } from "./routes";
 import { enqueueTurn, type QueueJob } from "./turn-queue";
 import { handleOutbox } from "./outbox/routes";
+import { runModelWatch } from "./models/watch";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import type { AlertEvent } from "clawdwatch";
 
@@ -76,6 +77,22 @@ export default {
       } finally {
         message.ack();
       }
+    }
+  },
+
+  /**
+   * Workers AI model retirement checks (src/models/watch.ts): the daily
+   * catalogue check against ai-models.json, and the hourly scan of Worker
+   * logs for error 5028. Neither runs a model turn, so they still work when
+   * thinkbot's own model is the one that was retired.
+   */
+  async scheduled(controller: ScheduledController, env: Env) {
+    // Awaited, not waitUntil: a cron invocation runs as long as its handler,
+    // and the daily scan makes a couple of dozen GitHub requests.
+    try {
+      await runModelWatch(env, controller.cron, controller.scheduledTime);
+    } catch (err) {
+      console.error("[models] scheduled run failed:", err);
     }
   },
 
