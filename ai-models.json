@@ -91,6 +91,13 @@
       "file": "src/config.ts",
       "name": "DEFAULT_MODEL",
       "powers": "thinkbot: triage of monitoring alerts and failed e2e runs, Slack and Telegram replies"
+    },
+    {
+      "id": "@cf/cloudflare/clef",
+      "repo": "triptechtravel/campermate.com",
+      "file": "lib/ai/reviewTopics.ts",
+      "name": "TOPIC_MODEL",
+      "powers": "campermate.com review summaries: tagging each review's topics before the summary is written"
     }
   ],
   "ignore": [
