@@ -29,6 +29,7 @@ const withAi = () => ({ ...env, AI }) as unknown as Env;
 
 const { triageAlert, announceE2eFailure } = await import("../../src/routes");
 const { recordOutbox, listOutbox } = await import("../../src/outbox/store");
+const { DEFAULT_MODEL } = await import("../../src/config");
 const { handleOutbox } = await import("../../src/outbox/routes");
 
 const TEAM = "test.cloudflareaccess.com";
@@ -160,7 +161,7 @@ describe("recording what was sent", () => {
       outcome: "posted",
       trigger: "🔴 API health is down — expected 200, got 500",
       text: "*API health* — The deploy at 23:58 broke the pool.",
-      model: "@cf/moonshotai/kimi-k2.6"
+      model: DEFAULT_MODEL
     });
     expect(row.ms).toBeGreaterThanOrEqual(0);
     // The webhook path is the credential; it must not reach the log.

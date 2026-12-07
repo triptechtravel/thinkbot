@@ -259,15 +259,19 @@ VERBOSE=1 npm run test:integration     # ...and print every turn while doing it
 node scripts/triage-harness.mjs --all  # read the turns yourself
 node scripts/triage-harness.mjs three-map-timeouts \
   --model @cf/openai/gpt-oss-120b \
-  --model @cf/moonshotai/kimi-k2.6     # compare two models on the same report
+  --model @cf/deepseek-ai/deepseek-v4.1-flash-1017   # compare two models on the same report
 ```
 
 That comparison is how the current default was chosen. On 2026-08-22,
 gpt-oss-120b collapsed into a wall of exclamation marks once in six turns —
 the failure that reached the alert channel in August — and, where a tool
 failed, reported "no new Sentry errors" rather than saying it could
-not check. kimi-k2.6 did neither, and is the default as of that run. See
-`DEFAULT_MODEL` in `src/config.ts`.
+not check. kimi-k2.6 did neither, and was the default from that run until
+Cloudflare retired it on 2026-11-20. On 2026-12-07 six candidates were run
+the same way, adding a run with Sentry and Datadog on invalid tokens so a
+model that hides a failed tool loses. gpt-oss-120b lost that way again;
+deepseek-v4.1-flash-1017 named both failures every time and is the default.
+The table is with `DEFAULT_MODEL` in `src/config.ts`.
 
 Neither model found the real cause, and that is the more useful result: both
 called a server-side render stall a "test flake" because no tool here reached
