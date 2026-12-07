@@ -13,6 +13,8 @@ import { MODEL_LIST, validateModelList, type ModelList } from "./registry";
 import { parseRetired } from "./runtime";
 import {
   assessModels,
+  dailyDecision,
+  findingsSignature,
   formatDaily,
   formatRuntimeHit,
   hasFindings,
@@ -196,6 +198,108 @@ describe("assessModels", () => {
   });
 });
 
+describe("dailyDecision", () => {
+  const live = catalogue([
+    ["@cf/deepseek-ai/deepseek-v4-flash-0731", "2026-11-20"],
+    ["@cf/openai/gpt-oss-120b", null],
+    ["@cf/meta/m2m100-1.2b", "2027-01-15"]
+  ]);
+  const on = (today: string, cat = live) =>
+    assessModels({ list, catalogue: cat, found: null, today });
+  const postedOn = (date: string, today = date, cat = live) => ({
+    date,
+    signature: findingsSignature(on(today, cat))
+  });
+
+  it("posts new findings, and not twice in one day", () => {
+    expect(dailyDecision(on(TODAY), TODAY, null).post).toBe(true);
+    expect(dailyDecision(on(TODAY), TODAY, postedOn(TODAY))).toMatchObject({
+      post: false,
+      sameDay: true
+    });
+  });
+
+  it("stays quiet the next day when nothing changed, though the day count did", () => {
+    const d = dailyDecision(on("2026-12-08"), "2026-12-08", postedOn(TODAY));
+    expect(d).toEqual({
+      post: false,
+      why: `unchanged since ${TODAY}`,
+      sameDay: false
+    });
+  });
+
+  it("posts when the findings change", () => {
+    const fixed = catalogue([
+      ["@cf/deepseek-ai/deepseek-v4-flash-0731", "2026-11-20"],
+      ["@cf/openai/gpt-oss-120b", null],
+      ["@cf/meta/m2m100-1.2b", null]
+    ]);
+    const d = dailyDecision(
+      on("2026-12-08", fixed),
+      "2026-12-08",
+      postedOn(TODAY)
+    );
+    expect(d).toEqual({ post: true, why: "findings changed" });
+  });
+
+  it("re-posts an unchanged deprecation 30, 14, 7 and 1 days out", () => {
+    // m2m100 retires 2027-01-15. The retired model is left out so only the
+    // deprecation can trigger a post.
+    const deprecatingOnly = catalogue([
+      ["@cf/deepseek-ai/deepseek-v4-flash-0731", null],
+      ["@cf/openai/gpt-oss-120b", null],
+      ["@cf/meta/m2m100-1.2b", "2027-01-15"]
+    ]);
+    const posts: string[] = [];
+    let last = postedOn("2026-12-01", "2026-12-01", deprecatingOnly);
+    for (
+      let t = Date.parse("2026-12-02");
+      t < Date.parse("2027-01-15");
+      t += 86_400_000
+    ) {
+      const today = new Date(t).toISOString().slice(0, 10);
+      const d = dailyDecision(on(today, deprecatingOnly), today, last);
+      if (d.post) {
+        posts.push(today);
+        last = postedOn(today, today, deprecatingOnly);
+      }
+    }
+    expect(posts).toEqual([
+      "2026-12-16",
+      "2027-01-01",
+      "2027-01-08",
+      "2027-01-14"
+    ]);
+  });
+
+  it("re-posts an unchanged retired model weekly", () => {
+    const today = "2026-12-14";
+    expect(
+      dailyDecision(on("2026-12-13"), "2026-12-13", postedOn(TODAY)).post
+    ).toBe(false);
+    expect(dailyDecision(on(today), today, postedOn(TODAY))).toEqual({
+      post: true,
+      why: "weekly reminder: a listed model is retired"
+    });
+  });
+
+  it("signs failures by their reason, not their varying detail", () => {
+    const failed = (detail: string) =>
+      assessModels({
+        list,
+        catalogue: null,
+        found: null,
+        today: TODAY,
+        failed: [
+          `Could not read the Workers AI catalogue, so no model was checked: ${detail}`
+        ]
+      });
+    expect(findingsSignature(failed("HTTP 500"))).toEqual(
+      findingsSignature(failed("timeout after 30s"))
+    );
+  });
+});
+
 describe("drift scanning", () => {
   it("counts only quoted ids, not ones in backtick prose", () => {
     const source = [
@@ -267,7 +371,9 @@ describe("the runtime net's parsing", () => {
     expect(text).toContain(
       "`@cf/deepseek-ai/deepseek-v4-flash-0731` (retired 2026-11-20)"
     );
-    expect(text).toContain("about 230 times");
+    expect(text).toContain(
+      "logged in the last hour (roughly 230 times, estimated from sampled logs)"
+    );
     expect(text).toContain(
       "DOC_TRANSLATION_MODEL: long-form document translation"
     );

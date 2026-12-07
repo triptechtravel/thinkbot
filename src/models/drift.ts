@@ -97,11 +97,15 @@ async function filesNamingModels(
   return [...new Set(body.items.map((i) => i.path))].filter(isProductionPath);
 }
 
+/** The file on the default branch now, or null when it no longer exists. */
 async function fileText(repo: string, path: string, token: string) {
   const response = await fetch(
     `${API}/repos/${repo}/contents/${path.split("/").map(encodeURIComponent).join("/")}`,
     { headers: { ...headers(token), Accept: "application/vnd.github.raw" } }
   );
+  // Deleted or moved: it names no model. Code search still returns such
+  // paths for a while after the change.
+  if (response.status === 404) return null;
   if (!response.ok) {
     throw new Error(`GitHub ${repo}/${path} returned ${response.status}`);
   }
@@ -111,20 +115,31 @@ async function fileText(repo: string, path: string, token: string) {
 /**
  * Every quoted model id in the production files of `repos`.
  *
- * Code search covers the default branch only, which is what deploys. A repo
- * that cannot be searched throws: a scan that quietly skipped a repo would
- * read as "nothing unlisted".
+ * Which files to read: what code search finds, plus every file the list
+ * names. Each is then read from the default branch as it is now, never from
+ * the search index, which lags a push by minutes to hours. Without the listed
+ * files, a list entry for a file the index had not caught up on read as
+ * stale. Code search can still miss a brand-new file for a while; that delays
+ * an "unlisted" report by a day, it doesn't raise a false one.
+ *
+ * A repo that cannot be searched throws: a scan that quietly skipped a repo
+ * would read as "nothing unlisted".
  */
 export async function scanRepos(
   repos: string[],
-  token: string
+  token: string,
+  listedFiles: Array<{ repo: string; file: string }> = []
 ): Promise<UnlistedReference[]> {
   const found: UnlistedReference[] = [];
   for (const repo of repos) {
-    for (const file of await filesNamingModels(repo, token)) {
-      for (const id of quotedModelIds(await fileText(repo, file, token))) {
-        found.push({ id, repo, file });
-      }
+    const files = new Set([
+      ...(await filesNamingModels(repo, token)),
+      ...listedFiles.filter((f) => f.repo === repo).map((f) => f.file)
+    ]);
+    for (const file of files) {
+      const text = await fileText(repo, file, token);
+      if (text === null) continue;
+      for (const id of quotedModelIds(text)) found.push({ id, repo, file });
     }
   }
   return found;

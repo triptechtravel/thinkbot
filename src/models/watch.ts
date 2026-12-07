@@ -7,6 +7,9 @@
  *     one message naming the model, the repo and file, and what it powers.
  *     The same run reports `@cf/` ids in production code that the list does
  *     not cover, and entries whose file no longer names their model.
+ *     Posted when the findings change; an unchanged finding is posted again
+ *     only 30, 14, 7 and 1 days before a planned retirement, and weekly while
+ *     a listed model is retired (`dailyDecision`).
  *   - Hourly (`HOURLY_CRON`): the runtime net. Any Worker on the account that
  *     logged "<model> was deprecated on <date>" (error 5028) in the last hour.
  *     One message per Worker and model, at most once a day each.
@@ -51,6 +54,11 @@ const LIST_URL =
   "https://github.com/triptechtravel/thinkbot/blob/main/ai-models.json";
 
 const DAY_MS = 86_400_000;
+
+/** Days before a planned retirement on which an unchanged finding is re-posted. */
+export const REMINDER_DAYS = [30, 14, 7, 1];
+/** How often an unchanged retired model is re-posted: every call is failing. */
+const RETIRED_REMINDER_DAYS = 7;
 
 export type ModelState =
   | { kind: "live" }
@@ -204,14 +212,15 @@ export function formatDaily(f: DailyFindings): string {
 }
 
 export function formatRuntimeHit(hit: RuntimeHit, list: ModelList): string {
+  // Observability counts are sampled, so this is an estimate, and says so.
   const about =
     hit.count > 0
-      ? `about ${Math.round(hit.count)} time${hit.count === 1 ? "" : "s"} `
+      ? ` (roughly ${Math.round(hit.count)} time${Math.round(hit.count) === 1 ? "" : "s"}, estimated from sampled logs)`
       : "";
   const model = hit.model ? `\`${hit.model}\`` : "a Workers AI model";
   const date = hit.deprecatedOn ? ` (retired ${hit.deprecatedOn})` : "";
   const lines = [
-    `:rotating_light: *Worker \`${hit.script}\` is calling a retired Workers AI model* ${model}${date}: logged ${about}in the last hour.`
+    `:rotating_light: *Worker \`${hit.script}\` is calling a retired Workers AI model* ${model}${date}: logged in the last hour${about}.`
   ];
   const entries = hit.model
     ? list.models.filter((m) => m.id === hit.model)
@@ -225,6 +234,116 @@ export function formatRuntimeHit(hit: RuntimeHit, list: ModelList): string {
   lines.push(`Replacements: ${CATALOGUE_URL}`);
   return lines.join("\n");
 }
+
+/**
+ * What a daily post is about, as stable keys: which models are retired or
+ * deprecating (and on what date), which ids are unlisted or stale, which
+ * checks failed. Day counts are left out, so tomorrow's run of the same
+ * situation has the same signature.
+ */
+export function findingsSignature(f: DailyFindings): string[] {
+  return [
+    ...f.retired.map((r) => `retired ${r.id}`),
+    ...f.deprecating.map(
+      (d) => `deprecating ${d.id} ${(d.state as { date: string }).date}`
+    ),
+    ...f.unlisted.map((u) => `unlisted ${u.id} ${u.repo} ${u.file}`),
+    ...f.stale.map((s) => `stale ${s.id} ${s.repo} ${s.file}`),
+    // The reason, not the detail after it: a status code or message that
+    // varies run to run is the same failure.
+    ...f.failed.map((m) => `failed ${m.split(":")[0]}`)
+  ].sort();
+}
+
+/** The last daily post, unless an all-clear run came after it. */
+export interface LastDailyPost {
+  /** YYYY-MM-DD, UTC. */
+  date: string;
+  signature: string[];
+}
+
+export type DailyDecision =
+  | { post: true; why: string }
+  | { post: false; why: string; sameDay: boolean };
+
+/**
+ * Post today? The findings stay until someone changes the code, so posting
+ * them every day turns a warning into noise the channel learns to skip. A
+ * change always posts; an unchanged finding is re-posted only on the
+ * reminder days before a planned retirement, and weekly while a listed model
+ * is already retired.
+ */
+export function dailyDecision(
+  findings: DailyFindings,
+  today: string,
+  last: LastDailyPost | null
+): DailyDecision {
+  if (!last) return { post: true, why: "new findings" };
+  if (last.date === today)
+    return { post: false, why: "already posted today", sameDay: true };
+
+  const now = findingsSignature(findings);
+  if (now.join("\n") !== last.signature.join("\n"))
+    return { post: true, why: "findings changed" };
+
+  const due = findings.deprecating.find((d) =>
+    REMINDER_DAYS.includes((d.state as { days: number }).days)
+  );
+  if (due) {
+    const days = (due.state as { days: number }).days;
+    return {
+      post: true,
+      why: `reminder: ${due.id} retires in ${days} day${days === 1 ? "" : "s"}`
+    };
+  }
+
+  const sinceLast = Math.round(
+    (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${last.date}T00:00:00Z`)) /
+      DAY_MS
+  );
+  if (findings.retired.length > 0 && sinceLast >= RETIRED_REMINDER_DAYS)
+    return { post: true, why: "weekly reminder: a listed model is retired" };
+
+  return {
+    post: false,
+    why: `unchanged since ${last.date}`,
+    sameDay: false
+  };
+}
+
+/** The last daily post, or null when there was none or an all-clear followed it. */
+async function lastDailyPost(env: Env): Promise<LastDailyPost | null> {
+  if (!env.DB) return null;
+  try {
+    const row = await env.DB.prepare(
+      `SELECT at, outcome, context FROM outbox
+        WHERE source = 'models' AND trigger LIKE 'daily %'
+          AND (outcome = 'posted' OR (outcome = 'silent' AND reason = ?))
+        ORDER BY at DESC LIMIT 1`
+    )
+      .bind(ALL_CLEAR)
+      .first<{ at: string; outcome: string; context: string | null }>();
+    if (!row || row.outcome !== "posted") return null;
+    let signature: string[] = [];
+    try {
+      const context = JSON.parse(row.context ?? "null") as {
+        signature?: unknown;
+      } | null;
+      if (Array.isArray(context?.signature)) signature = context.signature;
+    } catch {
+      // A row from before signatures were recorded: treated as different, so
+      // the next run posts once and records one.
+    }
+    return { date: row.at.slice(0, 10), signature };
+  } catch (err) {
+    // Better a repeat than a missed alert.
+    console.error("[models] outbox lookup failed:", err);
+    return null;
+  }
+}
+
+const ALL_CLEAR =
+  "every listed model is live, none has a planned deprecation date, and the list matches the code";
 
 /** Was a message with this trigger posted since `sinceMs`? */
 async function postedSince(env: Env, trigger: string, sinceMs: number) {
@@ -306,7 +425,10 @@ export async function dailyModelCheck(
   let found: UnlistedReference[] | null = null;
   if (env.GITHUB_TOKEN) {
     try {
-      found = await scanRepos(listedRepos(list), env.GITHUB_TOKEN);
+      found = await scanRepos(listedRepos(list), env.GITHUB_TOKEN, [
+        ...list.models,
+        ...list.ignore
+      ]);
     } catch (err) {
       failed.push(
         `Could not scan the repos for models missing from the list: ${errorText(err)}`
@@ -332,8 +454,7 @@ export async function dailyModelCheck(
         step: "headline",
         trigger,
         outcome: "silent",
-        reason:
-          "every listed model is live, none has a planned deprecation date, and the list matches the code",
+        reason: ALL_CLEAR,
         context
       },
       now
@@ -341,10 +462,33 @@ export async function dailyModelCheck(
     return { findings, outcome: "silent" };
   }
 
-  if (await postedSince(env, trigger, now - DAY_MS)) {
+  const decision = dailyDecision(findings, today, await lastDailyPost(env));
+  if (!decision.post) {
+    // A retried cron on the same day leaves no row; a suppressed repeat on a
+    // later day does, so the outbox shows the check ran and why it was quiet.
+    if (!decision.sameDay) {
+      await recordOutbox(
+        env,
+        {
+          source: "models",
+          step: "headline",
+          trigger,
+          outcome: "silent",
+          reason: decision.why,
+          context
+        },
+        now
+      );
+    }
     return { findings, outcome: "repeat" };
   }
-  const outcome = await send(env, trigger, formatDaily(findings), context, now);
+  const outcome = await send(
+    env,
+    trigger,
+    formatDaily(findings),
+    { ...context, signature: findingsSignature(findings), why: decision.why },
+    now
+  );
   return { findings, outcome };
 }
 

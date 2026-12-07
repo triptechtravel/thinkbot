@@ -66,21 +66,31 @@ const AI = {
 let slackPosts: string[] = [];
 let observabilityBodies: any[] = [];
 
+/** Code search is behind the default branch: it finds no files at all. */
+let searchLags = false;
+/** A path code search still returns after the file was deleted. */
+const DELETED = "lib/removed.ts";
+
 /** What the code search and file reads return: the list, as it is in code. */
 function githubAnswer(url: URL): Response {
   if (url.pathname === "/search/code") {
+    if (searchLags) return Response.json({ total_count: 0, items: [] });
     const repo = /repo:(\S+)/.exec(url.searchParams.get("q") ?? "")?.[1];
     const files = MODEL_LIST.models
       .filter((m) => m.repo === repo)
       .map((m) => m.file);
     return Response.json({
       total_count: files.length,
-      items: [...files, "test/bench/x.itest.ts"].map((path) => ({ path }))
+      items: [...files, "test/bench/x.itest.ts", DELETED].map((path) => ({
+        path
+      }))
     });
   }
   const match = /^\/repos\/([^/]+\/[^/]+)\/contents\/(.+)$/.exec(url.pathname);
   if (match) {
     const [, repo, file] = match;
+    if (decodeURIComponent(file) === DELETED)
+      return new Response("Not Found", { status: 404 });
     const ids = MODEL_LIST.models
       .filter((m) => m.repo === repo && m.file === decodeURIComponent(file))
       .map((m) => `export const M = "${m.id}";`);
@@ -136,6 +146,7 @@ const withEnv = (extra: Record<string, unknown> = {}) =>
 beforeEach(async () => {
   await env.DB.prepare("DELETE FROM outbox").run();
   slackPosts = [];
+  searchLags = false;
   observabilityBodies = [];
   modelsCalls = [];
   vi.stubGlobal(
@@ -185,6 +196,60 @@ describe("daily catalogue check", () => {
     const again = await dailyModelCheck(withEnv(), NOW + 60_000);
     expect(again.outcome).toBe("repeat");
     expect(slackPosts).toHaveLength(1);
+  });
+
+  it("stays quiet on later days while nothing changes, and re-posts a retired model weekly", async () => {
+    const DAY = 86_400_000;
+    expect((await dailyModelCheck(withEnv(), NOW)).outcome).toBe("posted");
+    for (let d = 1; d < 7; d++) {
+      expect((await dailyModelCheck(withEnv(), NOW + d * DAY)).outcome).toBe(
+        "repeat"
+      );
+    }
+    expect(slackPosts).toHaveLength(1);
+    // Each quiet day still leaves a row saying why.
+    const rows = await listOutbox(env.DB, { source: "models" });
+    expect(rows.filter((r) => r.outcome === "silent")).toHaveLength(6);
+    expect(rows.find((r) => r.outcome === "silent")?.reason).toBe(
+      "unchanged since 2026-12-07"
+    );
+
+    expect((await dailyModelCheck(withEnv(), NOW + 7 * DAY)).outcome).toBe(
+      "posted"
+    );
+    expect(slackPosts).toHaveLength(2);
+  });
+
+  it("posts again after an all-clear, even with the same findings as before it", async () => {
+    const DAY = 86_400_000;
+    const allLive = {
+      models: async () => [
+        ...MODEL_LIST.models.map((m) => ({ name: m.id, properties: [] })),
+        ...Array.from({ length: 20 }, (_, i) => ({
+          name: `@cf/o/m${i}`,
+          properties: []
+        }))
+      ]
+    };
+    await dailyModelCheck(withEnv(), NOW);
+    await dailyModelCheck(withEnv({ AI: allLive }), NOW + DAY);
+    expect((await dailyModelCheck(withEnv(), NOW + 2 * DAY)).outcome).toBe(
+      "posted"
+    );
+    expect(slackPosts).toHaveLength(2);
+  });
+
+  it("reads listed files directly, so a lagging code search reports nothing stale", async () => {
+    searchLags = true;
+    const { findings } = await dailyModelCheck(withEnv(), NOW);
+    expect(findings.stale).toEqual([]);
+    expect(findings.failed).toEqual([]);
+  });
+
+  it("skips a file code search still returns after it was deleted", async () => {
+    const { findings } = await dailyModelCheck(withEnv(), NOW);
+    expect(findings.failed).toEqual([]);
+    expect(findings.unlisted).toEqual([]);
   });
 
   it("stays silent, and records that it ran, when everything is live", async () => {

@@ -101,19 +101,7 @@
       "why": "SCOUT is exported but no AI route runs it (AI_ROUTE_MODELS)"
     },
     {
-      "id": "@cf/zai-org/glm-5.3-flash",
-      "repo": "triptechtravel/campermate.com",
-      "file": "lib/utilities/aiConfig.ts",
-      "why": "MODEL_SETTINGS entry for a benchmark candidate"
-    },
-    {
-      "id": "@cf/deepseek-ai/deepseek-v4-flash-0731",
-      "repo": "triptechtravel/campermate.com",
-      "file": "lib/utilities/aiConfig.ts",
-      "why": "MODEL_SETTINGS entry for a benchmark candidate"
-    },
-    {
-      "id": "@cf/moonshotai/kimi-k2.6",
+      "id": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
       "repo": "triptechtravel/campermate.com",
       "file": "lib/utilities/aiConfig.ts",
       "why": "MODEL_SETTINGS entry for a benchmark candidate"
