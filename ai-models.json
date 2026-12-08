@@ -112,6 +112,12 @@
       "repo": "triptechtravel/campermate.com",
       "file": "lib/utilities/aiConfig.ts",
       "why": "MODEL_SETTINGS entry for a benchmark candidate"
+    },
+    {
+      "id": "@cf/openai/gpt-oss-120b",
+      "repo": "triptechtravel/campermate.com",
+      "file": "lib/utilities/aiConfig.ts",
+      "why": "MODEL_SETTINGS entry for the benchmarks' judge (tests/bench)"
     }
   ]
 }
