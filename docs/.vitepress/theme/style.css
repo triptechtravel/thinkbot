@@ -23,7 +23,8 @@
   --cw-paper: #f7f9fa;
 
   --vp-font-family-base: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-  --vp-font-family-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --vp-font-family-mono:
+    "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 
   /* Brand is ink, not a hue: links and focus read as text, not as status. */
   --vp-c-brand-1: var(--cw-ink);

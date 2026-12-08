@@ -1,3 +1,6 @@
+// Tool results are untyped JSON the model reads; these tests probe their
+// shape field by field, so `any` is the honest type for them here.
+/* oxlint-disable typescript/no-explicit-any */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { githubTools } from "./github";
 import { datadogTools } from "./datadog";
