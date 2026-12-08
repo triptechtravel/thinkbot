@@ -23,7 +23,10 @@ const NON_PRODUCTION = [
   /\.d\.ts$/,
   /\.(md|mdx|txt|csv|lock)$/,
   /(^|\/)package-lock\.json$/,
-  /(^|\/)worker-configuration\.d\.ts$/
+  /(^|\/)worker-configuration\.d\.ts$/,
+  // The list itself: every id in it is quoted, and none of them is code
+  // running a model. Thinkbot is a listed repo, so the scan would read it.
+  /^ai-models\.json$/
 ];
 
 const QUOTED_ID = /["'](@(?:cf|hf)\/[\w.-]+\/[\w.-]+)["']/g;

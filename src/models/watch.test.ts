@@ -314,7 +314,7 @@ describe("drift scanning", () => {
     ]);
   });
 
-  it("skips tests, benchmarks, scripts, docs and generated types", () => {
+  it("skips tests, benchmarks, scripts, docs, generated types and the list", () => {
     for (const path of [
       "moderation/test/bench/x.itest.ts",
       "translations/benchmark/worker.ts",
@@ -323,7 +323,8 @@ describe("drift scanning", () => {
       "scripts/triage-harness.mjs",
       "agent/worker-configuration.d.ts",
       "README.md",
-      "docs/worker-notes.md"
+      "docs/worker-notes.md",
+      "ai-models.json"
     ]) {
       expect(isProductionPath(path), path).toBe(false);
     }
