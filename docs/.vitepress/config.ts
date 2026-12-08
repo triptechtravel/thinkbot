@@ -8,19 +8,25 @@ export default defineConfig({
   cleanUrls: true,
   head: [
     ["link", { rel: "preconnect", href: "https://fonts.googleapis.com" }],
-    ["link", { rel: "preconnect", href: "https://fonts.gstatic.com", crossorigin: "" }],
+    [
+      "link",
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossorigin: "" }
+    ],
     [
       "link",
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap",
-      },
-    ],
+        href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+      }
+    ]
   ],
   themeConfig: {
     nav: [
       { text: "Guide", link: "/guide/setup" },
-      { text: "clawdwatch", link: "https://triptechtravel.github.io/clawdwatch/" },
+      {
+        text: "clawdwatch",
+        link: "https://triptechtravel.github.io/clawdwatch/"
+      }
     ],
     sidebar: [
       {
@@ -29,13 +35,13 @@ export default defineConfig({
           { text: "Overview", link: "/" },
           { text: "Setup", link: "/guide/setup" },
           { text: "Security", link: "/guide/security" },
-          { text: "Contributing", link: "/guide/contributing" },
-        ],
-      },
+          { text: "Contributing", link: "/guide/contributing" }
+        ]
+      }
     ],
     socialLinks: [
-      { icon: "github", link: "https://github.com/triptechtravel/thinkbot" },
+      { icon: "github", link: "https://github.com/triptechtravel/thinkbot" }
     ],
-    search: { provider: "local" },
-  },
+    search: { provider: "local" }
+  }
 });

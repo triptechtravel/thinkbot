@@ -89,8 +89,8 @@ the platform authenticates the call, so there is no shared secret at all.
 ```
 
 ```ts
-import { rpc } from 'clawdwatch';
-notifiers: [rpc({ binding: (env) => env.AGENT })]
+import { rpc } from "clawdwatch";
+notifiers: [rpc({ binding: (env) => env.AGENT })];
 ```
 
 `MONITORING_WEBHOOK_SECRET` is then unnecessary. The HTTP inbox stays available
@@ -100,13 +100,13 @@ Point clawdwatch at the inbox:
 
 ```ts
 notifiers: [
-  slack({ webhook: '${SLACK_WEBHOOK_URL}' }),
+  slack({ webhook: "${SLACK_WEBHOOK_URL}" }),
   webhook({
-    url: 'https://thinkbot.<account>.workers.dev/hooks/clawdwatch',
-    auth: hmac('${ALERT_SIGNING_SECRET}'),
-    on: ['opened', 'recovered'],
-  }),
-]
+    url: "https://thinkbot.<account>.workers.dev/hooks/clawdwatch",
+    auth: hmac("${ALERT_SIGNING_SECRET}"),
+    on: ["opened", "recovered"]
+  })
+];
 ```
 
 ## End-to-end test inbox

@@ -6,7 +6,7 @@ const postSlack = vi.fn(
 // Typed as the real `runOpsTurn` returns, so a test that stubs `steps` is
 // checked against the shape the route actually reads.
 const runOpsTurn = vi.fn(
-  async (): Promise<{ text: string; steps?: number }> => ({
+  async (): Promise<{ text: string; steps?: number; error?: string }> => ({
     text: "A PR merged 20 minutes before the run touched the theme cookie."
   })
 );
@@ -80,6 +80,23 @@ describe("triageE2eReport", () => {
     runOpsTurn.mockResolvedValue({ text: "NOTHING" });
     await triageE2eReport(env, report);
     expect(postSlack).not.toHaveBeenCalled();
+  });
+
+  /**
+   * On 2026-12-07 two findings in #development were the turn's own crash
+   * text ("Could not complete the investigation: 3021: rate limiting …"),
+   * posted under headlines that had already said what failed.
+   */
+  it("says nothing when the investigation itself crashed", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    runOpsTurn.mockResolvedValue({
+      text: "Could not complete the investigation: 3021: rate limiting",
+      steps: 0,
+      error: "3021: rate limiting"
+    });
+    await triageE2eReport(env, report);
+    expect(postSlack).not.toHaveBeenCalled();
+    errors.mockRestore();
   });
 
   /**

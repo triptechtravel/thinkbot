@@ -111,5 +111,6 @@ describe("runOpsTurn — an empty answer after real work", () => {
     const result = await runOpsTurn(env, "why?");
 
     expect(result.text).toMatch(/Could not complete the investigation/);
+    expect(result.error).toBe("model exploded");
   });
 });
