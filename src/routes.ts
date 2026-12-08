@@ -431,6 +431,11 @@ async function runTriageTurn(
   return Promise.race([
     runOpsTurn(env, prompt)
       .then((result): TriageTurn => {
+        // A crashed turn (rate limit, retired model) is not a finding. The
+        // headline has already said what failed; posting "Could not complete
+        // the investigation: 3021 …" under it only adds noise. The outbox
+        // keeps the reason.
+        if (result.error) return empty(`triage failed: ${result.error}`);
         // Nothing sits between the model and the channel but this. On
         // 2026-08-22 a collapsed generation put 256 exclamation marks under a
         // real incident headline, because the only checks here were "empty"

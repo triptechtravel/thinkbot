@@ -99,6 +99,11 @@ export interface AskResult {
   steps: number;
   /** Tool names called during the turn, in order. For the outbox. */
   tools?: string[];
+  /**
+   * Set when the turn threw. `text` then carries the error for a person
+   * waiting on a chat reply; triage must not post it as a finding.
+   */
+  error?: string;
 }
 
 function toolsCalled(
@@ -264,7 +269,8 @@ export async function runOpsTurn(
     console.error("[ops] turn failed:", message);
     return {
       text: `Could not complete the investigation: ${message}`,
-      steps: 0
+      steps: 0,
+      error: message
     };
   }
 }

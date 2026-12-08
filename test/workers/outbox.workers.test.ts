@@ -193,19 +193,18 @@ describe("recording what was sent", () => {
     expect(row.reason).toContain("404");
   });
 
-  it("shows exactly what reached the channel when the model call errors", async () => {
-    // runOpsTurn turns a model error into text, and triage posts that text.
-    // Whether it should is a separate question; the outbox must show it as
-    // what was actually sent.
+  it("posts nothing when the model call errors, and records why", async () => {
+    // runOpsTurn turns a model error into text for a person waiting on a
+    // chat reply. Triage used to post that text as a finding; the headline
+    // already says what failed, so the error belongs in the outbox only.
     modelThrows = new Error("model unavailable");
 
     await triageAlert(withAi(), event);
 
     const [row] = await listOutbox(env.DB);
-    expect(slackPosts).toHaveLength(1);
-    expect(row.outcome).toBe("posted");
-    expect(row.text).toContain("model unavailable");
-    expect(JSON.parse(slackPosts[0].body).text).toBe(row.text);
+    expect(slackPosts).toHaveLength(0);
+    expect(row.outcome).toBe("silent");
+    expect(row.reason).toContain("model unavailable");
   });
 
   it("records the e2e headline it posts on receipt", async () => {
