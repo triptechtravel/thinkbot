@@ -69,13 +69,13 @@ shared triage path never assumes one was checked.
 Tools are composed per turn from whatever the deployment is credentialed for,
 so running this against a different estate is configuration rather than a patch.
 
-| `TOOLS` name | Needs                           | Used for                                            |
-| ------------ | ------------------------------- | --------------------------------------------------- |
-| `github`     | `GITHUB_TOKEN`, `GITHUB_OWNER`  | pull requests merged recently, workflow runs        |
-| `datadog`    | `DD_API_KEY`, `DD_APP_KEY`      | metrics that stepped around the failure window      |
-| `sentry`     | `SENTRY_TOKEN`, `SENTRY_ORG`    | exceptions first seen inside the window             |
-| `workers`    | `CF_ACCOUNT_ID`, `CF_API_TOKEN` | Worker invocation telemetry — outcomes, wall vs CPU |
-| `clawdwatch` | `MONITORING_URL`                | check history, incidents, and writing findings back |
+| `TOOLS` name | Needs                                                                                         | Used for                                            |
+| ------------ | --------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `github`     | `GITHUB_OWNER` and a GitHub App (`GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`) or `GITHUB_TOKEN` | pull requests merged recently, workflow runs        |
+| `datadog`    | `DD_API_KEY`, `DD_APP_KEY`                                                                    | metrics that stepped around the failure window      |
+| `sentry`     | `SENTRY_TOKEN`, `SENTRY_ORG`                                                                  | exceptions first seen inside the window             |
+| `workers`    | `CF_ACCOUNT_ID`, `CF_API_TOKEN`                                                               | Worker invocation telemetry — outcomes, wall vs CPU |
+| `clawdwatch` | `MONITORING_URL`                                                                              | check history, incidents, and writing findings back |
 
 A provider without its credentials is **not offered at all**, which is not the
 same as failing gracefully: a tool that cannot answer still spends one of the

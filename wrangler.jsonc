@@ -53,7 +53,7 @@
     }
   ],
 
-  // No public surface. thinkbot holds a GitHub PAT, Datadog and Sentry keys,
+  // No public surface. thinkbot holds a GitHub credential, Datadog and Sentry keys,
   // and write access to monitoring incidents. Inbound traffic is signed
   // webhooks only (Slack, Telegram, clawdwatch), each verified before any
   // work happens.

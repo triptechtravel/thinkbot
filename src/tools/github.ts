@@ -8,6 +8,7 @@
 
 import { tool } from "ai";
 import { z } from "zod";
+import { githubMissing, githubToken } from "../github-auth";
 import { clip, fetchJson, NotConfiguredError, since } from "./shared";
 
 const API = "https://api.github.com";
@@ -63,10 +64,10 @@ export function githubTools(env: Env) {
     return env.GITHUB_OWNER;
   }
 
-  function token(): string {
-    if (!env.GITHUB_TOKEN)
-      throw new NotConfiguredError("GitHub", "GITHUB_TOKEN");
-    return env.GITHUB_TOKEN;
+  async function token(): Promise<string> {
+    const [first] = githubMissing(env);
+    if (first) throw new NotConfiguredError("GitHub", first);
+    return githubToken(env);
   }
 
   // The model names repos from whatever it has read: the report, a Sentry
@@ -86,14 +87,14 @@ export function githubTools(env: Env) {
   }
   async function lookUp(name: string): Promise<string> {
     const direct = await fetch(`${API}/repos/${owner()}/${name}`, {
-      headers: headers(token())
+      headers: headers(await token())
     });
     if (direct.ok) return name;
     if (direct.status !== 404)
       throw new Error(`GitHub repo lookup returned ${direct.status}`);
     const repos = await fetchJson<Repo[]>(
       `${API}/orgs/${owner()}/repos?per_page=100&sort=pushed`,
-      { headers: headers(token()) },
+      { headers: headers(await token()) },
       "GitHub repos"
     );
     const match = repos.find((r) => loose(r.name) === loose(name));
@@ -127,15 +128,16 @@ export function githubTools(env: Env) {
         // Closed PRs sorted by update time; merged ones are a subset. Commits
         // on the default branch catch what was pushed without a PR, which a
         // PR list never shows.
+        const auth = { headers: headers(await token()) };
         const [prs, commits] = await Promise.all([
           fetchJson<PullRequest[]>(
             `${API}/repos/${owner()}/${repo}/pulls?state=closed&sort=updated&direction=desc&per_page=20`,
-            { headers: headers(token()) },
+            auth,
             "GitHub pulls"
           ),
           fetchJson<Commit[]>(
             `${API}/repos/${owner()}/${repo}/commits?since=${encodeURIComponent(cutoff)}&per_page=20`,
-            { headers: headers(token()) },
+            auth,
             "GitHub commits"
           )
         ]);
@@ -194,7 +196,7 @@ export function githubTools(env: Env) {
         const repo = await resolveRepo(requested);
         const data = await fetchJson<{ workflow_runs: WorkflowRun[] }>(
           `${API}/repos/${owner()}/${repo}/actions/runs?per_page=20`,
-          { headers: headers(token()) },
+          { headers: headers(await token()) },
           "GitHub workflow runs"
         );
 

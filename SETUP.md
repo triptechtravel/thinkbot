@@ -52,6 +52,20 @@ wrangler secret put GITHUB_OWNER     # org or user owning the repos, e.g. acme
 wrangler secret put SENTRY_ORG       # Sentry org slug, as it appears in the URL
 ```
 
+For GitHub, register a [GitHub App](https://docs.github.com/en/apps/creating-github-apps)
+on that owner with read access to contents, actions and pull requests, no
+webhook, and install it on the repositories worth correlating against. It
+belongs to the organisation and its tokens last an hour, so nothing breaks when
+the person who set it up leaves:
+
+```bash
+wrangler secret put GITHUB_APP_ID                              # the App's client ID
+wrangler secret put GITHUB_APP_PRIVATE_KEY < app.private-key.pem
+```
+
+A fine-grained personal access token with the same rights also works, as
+`GITHUB_TOKEN`. It is ignored once an App is set.
+
 Optionally give the agent a short description of what it is looking after. It
 is appended to the system prompt and read by the model, so plain prose is fine:
 

@@ -92,7 +92,14 @@ export interface ThinkbotEnv {
   CF_ACCESS_AUD?: string;
 
   // ── Correlation sources (all read-only) ──────────────────────────────
-  /** Fine-grained PAT, contents + actions read. */
+  /**
+   * Sign in to GitHub as a GitHub App installed on GITHUB_OWNER, granted
+   * contents, actions and pull requests read (src/github-auth.ts). The id is
+   * the App's client ID; the key is the PEM as GitHub gives it.
+   */
+  GITHUB_APP_ID?: string;
+  GITHUB_APP_PRIVATE_KEY?: string;
+  /** Or a fine-grained PAT with the same rights. Unused when an App is set. */
   GITHUB_TOKEN?: string;
   /** GitHub org or user that owns the repositories worth correlating against. */
   GITHUB_OWNER?: string;
