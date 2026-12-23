@@ -1,6 +1,6 @@
 # Security
 
-thinkbot holds a GitHub PAT, Datadog and Sentry keys, and write access
+thinkbot holds a GitHub credential, Datadog and Sentry keys, and write access
 to monitoring incidents. Treat a deployment as a credential store that happens
 to talk.
 

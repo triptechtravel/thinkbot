@@ -31,6 +31,7 @@
  * provider is one import and one entry.
  */
 
+import { githubMissing } from "../github-auth";
 import type { ToolSet } from "ai";
 import { clawdwatchTools } from "./clawdwatch";
 import { githubTools } from "./github";
@@ -49,6 +50,8 @@ export interface ToolProvider {
    * silent absence — the failure mode this repo keeps rediscovering.
    */
   requires: string[];
+  /** For a provider with more than one way to sign in: replaces `requires`. */
+  missing?: (env: Env) => string[];
   /** Build the tools. Only called when `requires` are all present. */
   build: (env: Env) => ToolSet;
 }
@@ -63,7 +66,8 @@ export const PROVIDERS: readonly ToolProvider[] = [
   {
     name: "github",
     summary: "Merged pull requests and workflow runs — what changed, and when.",
-    requires: ["GITHUB_TOKEN", "GITHUB_OWNER"],
+    requires: ["GITHUB_OWNER"],
+    missing: githubMissing,
     build: githubTools
   },
   {
@@ -89,6 +93,7 @@ export const PROVIDERS: readonly ToolProvider[] = [
 
 /** Env vars a provider is missing. Empty means it can run. */
 export function missing(provider: ToolProvider, env: Env): string[] {
+  if (provider.missing) return provider.missing(env);
   const record = env as unknown as Record<string, unknown>;
   return provider.requires.filter((key) => {
     const value = record[key];

@@ -24,6 +24,7 @@
  */
 
 import { canPost, postSlack, slackDestination } from "../channels/slack";
+import { githubMissing, githubToken } from "../github-auth";
 import { recordOutbox, type OutboxOutcome } from "../outbox/store";
 import { readCatalogue, type CatalogueModel } from "./catalogue";
 import {
@@ -427,9 +428,9 @@ export async function dailyModelCheck(
   }
 
   let found: UnlistedReference[] | null = null;
-  if (env.GITHUB_TOKEN) {
+  if (githubMissing(env).length === 0) {
     try {
-      found = await scanRepos(listedRepos(list), env.GITHUB_TOKEN, [
+      found = await scanRepos(listedRepos(list), await githubToken(env), [
         ...list.models,
         ...list.ignore
       ]);

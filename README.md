@@ -134,13 +134,13 @@ Tools are composed per turn from whatever this deployment is credentialed for.
 Nothing is hardcoded into the agent, so adopting this against a different
 estate is configuration, not a patch.
 
-| `TOOLS` name | Needs                           | Used for                                            |
-| ------------ | ------------------------------- | --------------------------------------------------- |
-| `github`     | `GITHUB_TOKEN`, `GITHUB_OWNER`  | pull requests merged recently, workflow runs        |
-| `datadog`    | `DD_API_KEY`, `DD_APP_KEY`      | metrics that stepped around the failure window      |
-| `sentry`     | `SENTRY_TOKEN`, `SENTRY_ORG`    | exceptions first seen inside the window             |
-| `workers`    | `CF_ACCOUNT_ID`, `CF_API_TOKEN` | Worker invocation telemetry — outcomes, wall vs CPU |
-| `clawdwatch` | `MONITORING_URL`                | check history, incidents, and writing findings back |
+| `TOOLS` name | Needs                                                                                         | Used for                                            |
+| ------------ | --------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `github`     | `GITHUB_OWNER` and a GitHub App (`GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`) or `GITHUB_TOKEN` | pull requests merged recently, workflow runs        |
+| `datadog`    | `DD_API_KEY`, `DD_APP_KEY`                                                                    | metrics that stepped around the failure window      |
+| `sentry`     | `SENTRY_TOKEN`, `SENTRY_ORG`                                                                  | exceptions first seen inside the window             |
+| `workers`    | `CF_ACCOUNT_ID`, `CF_API_TOKEN`                                                               | Worker invocation telemetry — outcomes, wall vs CPU |
+| `clawdwatch` | `MONITORING_URL`                                                                              | check history, incidents, and writing findings back |
 
 **A provider without its credentials is not offered at all.** That is the
 important part, and it is not the same as failing gracefully. A tool that
@@ -203,7 +203,7 @@ about two weeks ahead last time), so the post comes daily from the day the
 date appears until the model is replaced.
 
 The same run searches each listed repo's default branch (GitHub code search,
-`GITHUB_TOKEN`) for quoted `@cf/` ids in production files, and reports ids the
+with the same sign-in as the `github` tools) for quoted `@cf/` ids in production files, and reports ids the
 list doesn't cover and entries whose file no longer names their model. The
 list stays the source of truth: a scan can find a string, but not what breaks
 when the model behind it goes. A production file that names a model it never
@@ -272,7 +272,7 @@ public page.
 
 ## Security
 
-thinkbot holds a GitHub PAT and several vendor keys. It has **no public
+thinkbot holds a GitHub credential and several vendor keys. It has **no public
 surface**: `workers_dev` and `preview_urls` are off, there is no chat UI and no
 static asset bundle, and every inbound route verifies its caller before doing
 any work. The one page, the outbox at `/`, is behind Cloudflare Access and checks the
