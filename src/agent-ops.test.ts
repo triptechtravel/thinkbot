@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const generateText = vi.fn();
-vi.mock("ai", () => ({ generateText, stepCountIs: (n: number) => n }));
+vi.mock("ai", () => ({
+  generateText,
+  stepCountIs: (n: number) => n,
+  wrapLanguageModel: ({ model }: { model: unknown }) => model
+}));
 vi.mock("workers-ai-provider", () => ({
   createWorkersAI: () => (id: string) => ({ id })
 }));

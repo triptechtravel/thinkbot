@@ -140,11 +140,16 @@ export function assessModels(input: {
     failed: [...(input.failed ?? [])]
   };
 
+  if (found) findings.stale = staleEntries(list, found);
+
   if (catalogue) {
-    const ids = [...new Set(list.models.map((m) => m.id))];
+    // An entry whose file no longer names the model is reported as stale, not
+    // as something the model's retirement will break.
+    const current = list.models.filter((m) => !findings.stale.includes(m));
+    const ids = [...new Set(current.map((m) => m.id))];
     for (const id of ids) {
       const state = modelState(catalogue, id, today);
-      const entries = list.models.filter((m) => m.id === id);
+      const entries = current.filter((m) => m.id === id);
       if (state.kind === "retired")
         findings.retired.push({ id, state, entries });
       if (state.kind === "deprecating")
@@ -162,7 +167,6 @@ export function assessModels(input: {
       ...ref,
       state: catalogue ? modelState(catalogue, ref.id, today) : null
     }));
-    findings.stale = staleEntries(list, found);
   }
   return findings;
 }

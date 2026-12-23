@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_MODEL } from "../config";
+import { DEFAULT_MODEL, FALLBACK_MODEL } from "../config";
 import type { CatalogueModel } from "./catalogue";
 import {
   isProductionPath,
@@ -181,6 +181,47 @@ describe("assessModels", () => {
       "`@cf/new/model` in workers `shared/src/document-translate.ts`"
     );
     expect(text).toContain("no longer in that file");
+  });
+
+  it("does not say a retiring model powers a file the scan shows has moved off it", () => {
+    // 2026-12-17: translation left the retiring model, the list still named
+    // it, and the alert said both that translation ran it and that it didn't.
+    const retiring = "@cf/deepseek-ai/deepseek-v4-flash-0731";
+    const bot = {
+      id: retiring,
+      repo: "acme/bot",
+      file: "src/config.ts",
+      name: "DEFAULT_MODEL",
+      powers: "triage"
+    };
+    const both: ModelList = { ...list, models: [...list.models, bot] };
+    const refs = both.models.map(({ id, repo, file }) => ({ id, repo, file }));
+    const moved = refs.filter(
+      (r) => r.file !== "shared/src/document-translate.ts"
+    );
+
+    for (const [date, kind] of [
+      ["2026-12-28", "deprecating"],
+      ["2026-11-20", "retired"]
+    ] as const) {
+      const c = catalogue(
+        both.models.map((m) => [m.id, m.id === retiring ? date : null])
+      );
+      const assess = (found: typeof refs | null) =>
+        assessModels({ list: both, catalogue: c, found, today: TODAY });
+
+      const f = assess(moved);
+      expect(f[kind].map((r) => r.entries)).toEqual([[bot]]);
+      expect(f.stale.map((s) => s.name)).toEqual(["DOC_TRANSLATION_MODEL"]);
+
+      // Nothing runs it any more: only the list needs changing.
+      const none = assess(moved.filter((r) => r.repo !== "acme/bot"));
+      expect(none[kind]).toEqual([]);
+      expect(none.stale).toHaveLength(2);
+
+      // No scan, no evidence that anything moved: every entry is reported.
+      expect(assess(null)[kind][0].entries).toHaveLength(2);
+    }
   });
 
   it("says so when the catalogue could not be read, rather than calling everything retired", () => {
@@ -406,11 +447,11 @@ describe("ai-models.json", () => {
     ).toThrow(/models\[0\]\.id/);
   });
 
-  it("watches thinkbot's own model", () => {
+  it("watches thinkbot's own models", () => {
     const own = MODEL_LIST.models.filter(
       (m) => m.repo.endsWith("/thinkbot") && m.file === "src/config.ts"
     );
-    expect(own.map((m) => m.id)).toEqual([DEFAULT_MODEL]);
+    expect(own.map((m) => m.id)).toEqual([DEFAULT_MODEL, FALLBACK_MODEL]);
   });
 
   it("covers every model id thinkbot's own source sets", () => {

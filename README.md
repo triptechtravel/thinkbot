@@ -307,7 +307,7 @@ VERBOSE=1 npm run test:integration     # ...and print every turn while doing it
 node scripts/triage-harness.mjs --all  # read the turns yourself
 node scripts/triage-harness.mjs three-map-timeouts \
   --model @cf/openai/gpt-oss-120b \
-  --model @cf/deepseek-ai/deepseek-v4.1-flash-1017   # compare two models on the same report
+  --model @cf/deepseek-ai/deepseek-v4.1-flash-1214   # compare two models on the same report
 ```
 
 That comparison is how the current default was chosen. On 2026-08-22,
@@ -318,8 +318,15 @@ not check. kimi-k2.6 did neither, and was the default from that run until
 Cloudflare retired it on 2026-11-20. On 2026-12-07 six candidates were run
 the same way, adding a run with Sentry and Datadog on invalid tokens so a
 model that hides a failed tool loses. gpt-oss-120b lost that way again;
-deepseek-v4.1-flash-1017 named both failures every time and is the default.
+deepseek-v4.1-flash-1017 named both failures every time and became the
+default. On 2026-12-23 it moved to the -1214 snapshot, which Cloudflare serves
+for both ids from 2026-12-28.
 The table is with `DEFAULT_MODEL` in `src/config.ts`.
+
+A call the model refuses (rate limit, retirement) is answered by
+`FALLBACK_MODEL` instead, and the outbox and the harness name the models that
+answered. The harness falls back too: a line reading `a + b` is not a clean
+run of `a`.
 
 Neither model found the real cause, and that is the more useful result: both
 called a server-side render stall a "test flake" because no tool here reached

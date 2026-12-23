@@ -8,10 +8,10 @@
  * when every conversation is one turn long.
  */
 
-import { generateText, stepCountIs } from "ai";
+import { generateText, stepCountIs, wrapLanguageModel } from "ai";
 import { createWorkersAI } from "workers-ai-provider";
 import { composeTools } from "./tools/registry";
-import { DEFAULT_MODEL } from "./config";
+import { DEFAULT_MODEL, FALLBACK_MODEL } from "./config";
 
 /**
  * Completion budget for a turn.
@@ -99,6 +99,8 @@ export interface AskResult {
   steps: number;
   /** Tool names called during the turn, in order. For the outbox. */
   tools?: string[];
+  /** The model that answered, or `a + b` when the fallback took some calls. */
+  model?: string;
   /**
    * Set when the turn threw. `text` then carries the error for a person
    * waiting on a chat reply; triage must not post it as a finding.
@@ -114,6 +116,42 @@ function toolsCalled(
       (call) => (call as { toolName?: string }).toolName ?? "tool"
     )
   );
+}
+
+/**
+ * `modelId`, with any call it refuses answered by FALLBACK_MODEL instead.
+ *
+ * Per call, not per turn: a rate limit clears within the minute, and the
+ * evidence already gathered carries over. `answered` collects the models that
+ * did answer, so the outbox says who wrote the finding.
+ */
+function modelWithFallback(
+  workersai: ReturnType<typeof createWorkersAI>,
+  modelId: string,
+  answered: Set<string>
+) {
+  return wrapLanguageModel({
+    model: workersai(modelId),
+    middleware: {
+      specificationVersion: "v3",
+      wrapGenerate: async ({ doGenerate, params }) => {
+        try {
+          const result = await doGenerate();
+          answered.add(modelId);
+          return result;
+        } catch (err) {
+          if (modelId === FALLBACK_MODEL) throw err;
+          console.warn(
+            `[ops] ${modelId} refused a call, asking ${FALLBACK_MODEL}: ` +
+              (err instanceof Error ? err.message : String(err))
+          );
+          const result = await workersai(FALLBACK_MODEL).doGenerate(params);
+          answered.add(FALLBACK_MODEL);
+          return result;
+        }
+      }
+    }
+  });
 }
 
 /**
@@ -145,9 +183,17 @@ export async function runOpsTurn(
     ...(env.CF_AI_GATEWAY_ID ? { gateway: { id: env.CF_AI_GATEWAY_ID } } : {})
   });
 
+  const answered = new Set<string>();
+  const model = modelWithFallback(
+    workersai,
+    options.model ?? env.MODEL ?? DEFAULT_MODEL,
+    answered
+  );
+  const answeredBy = () => [...answered].join(" + ") || undefined;
+
   try {
     const result = await generateText({
-      model: workersai(options.model ?? env.MODEL ?? DEFAULT_MODEL),
+      model,
       system: opsSystemPrompt(env),
       prompt,
       tools: composeTools(env),
@@ -206,7 +252,7 @@ export async function runOpsTurn(
     // the model nothing to do except write. Bounded to a single extra call:
     // the alternative is re-running the whole investigation, at several times
     // the cost, to recover an answer it had already reached.
-    if (text || steps === 0) return { text, steps, tools };
+    if (text || steps === 0) return { text, steps, tools, model: answeredBy() };
 
     console.warn(
       `[ops] ${steps} step(s) produced no text — asking for the summary`
@@ -237,10 +283,10 @@ export async function runOpsTurn(
       })
       .join("\n\n");
 
-    if (!evidence) return { text: "", steps, tools };
+    if (!evidence) return { text: "", steps, tools, model: answeredBy() };
 
     const summary = await generateText({
-      model: workersai(options.model ?? env.MODEL ?? DEFAULT_MODEL),
+      model,
       system: opsSystemPrompt(env),
       prompt: [
         "You already investigated this and did not write the answer.",
@@ -263,7 +309,7 @@ export async function runOpsTurn(
       );
     }
 
-    return { text: summary.text.trim(), steps, tools };
+    return { text: summary.text.trim(), steps, tools, model: answeredBy() };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error("[ops] turn failed:", message);
