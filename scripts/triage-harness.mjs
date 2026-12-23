@@ -18,7 +18,7 @@
  *
  *   node scripts/triage-harness.mjs three-map-timeouts \
  *     --model @cf/openai/gpt-oss-120b \
- *     --model @cf/deepseek-ai/deepseek-v4.1-flash-1017
+ *     --model @cf/deepseek-ai/deepseek-v4.1-flash-1214
  *
  * Nothing here posts to Slack: it drives `/hooks/e2e/dry-run`, which runs the
  * same prompt through the same turn and hands back the result. Running it does

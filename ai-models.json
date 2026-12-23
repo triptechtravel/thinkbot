@@ -30,11 +30,11 @@
       "powers": "poi_tags Worker: classifying ingested closure and hazard notices"
     },
     {
-      "id": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+      "id": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
       "repo": "triptechtravel/cloudflare-worker-functions",
       "file": "shared/src/document-translate.ts",
       "name": "DOC_TRANSLATION_MODEL",
-      "powers": "long-form document translation (translations Worker CMS consumer, webhook translations RPC)"
+      "powers": "long-form document translation (translations Worker CMS consumer)"
     },
     {
       "id": "@cf/meta/m2m100-1.2b",
@@ -58,25 +58,32 @@
       "powers": "app UI strings (translations /app/language), POI names, descriptions and features"
     },
     {
+      "id": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+      "repo": "triptechtravel/cloudflare-worker-functions",
+      "file": "agent/src/model.ts",
+      "name": "FALLBACK_MODELS",
+      "powers": "agent Worker: first fallback for the chat when OpenAI fails before answering"
+    },
+    {
+      "id": "@cf/cloudflare/clairic",
+      "repo": "triptechtravel/cloudflare-worker-functions",
+      "file": "agent/src/suggest.ts",
+      "name": "CLAIRIC",
+      "powers": "agent Worker: reading the intent of a search for suggest"
+    },
+    {
+      "id": "@cf/cloudflare/clairic",
+      "repo": "triptechtravel/cloudflare-worker-functions",
+      "file": "agent/wrangler.jsonc",
+      "name": "AGENT_SUGGEST_MODEL",
+      "powers": "agent Worker: the model suggest is set to run (CLAIRIC in agent/src/suggest.ts)"
+    },
+    {
       "id": "@cf/google/gemma-4-26b-a4b-it",
       "repo": "triptechtravel/campermate.com",
       "file": "lib/utilities/aiConfig.ts",
       "name": "GEMMA_4",
-      "powers": "campermate.com AI text routes: review summary, trip tips, region content, carousel hero, itinerary generate and personalise"
-    },
-    {
-      "id": "@cf/meta/llama-4-scout-17b-16e-instruct",
-      "repo": "triptechtravel/campermate.com",
-      "file": "lib/Page/AiFeatureContent.tsx",
-      "name": "(literal)",
-      "powers": "campermate.com AI feature content on pages"
-    },
-    {
-      "id": "@cf/meta/llama-4-scout-17b-16e-instruct",
-      "repo": "triptechtravel/campermate.com",
-      "file": "lib/Search/AiGeneratedContent.tsx",
-      "name": "(literal)",
-      "powers": "campermate.com AI-generated search content"
+      "powers": "campermate.com AI text routes: review summary, trip tips, region content, carousel hero, itinerary generate and personalise, search and feature landing-page intros"
     },
     {
       "id": "@cf/meta/m2m100-1.2b",
@@ -86,11 +93,18 @@
       "powers": "campermate.com translation of user-generated content from other languages (comp entries)"
     },
     {
-      "id": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+      "id": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
       "repo": "triptechtravel/thinkbot",
       "file": "src/config.ts",
       "name": "DEFAULT_MODEL",
       "powers": "thinkbot: triage of monitoring alerts and failed e2e runs, Slack and Telegram replies"
+    },
+    {
+      "id": "@cf/google/gemma-4-26b-a4b-it",
+      "repo": "triptechtravel/thinkbot",
+      "file": "src/config.ts",
+      "name": "FALLBACK_MODEL",
+      "powers": "thinkbot: any model call DEFAULT_MODEL refuses (rate limit, retirement)"
     },
     {
       "id": "@cf/cloudflare/clef",

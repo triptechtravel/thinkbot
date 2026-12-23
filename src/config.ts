@@ -171,8 +171,23 @@ export interface ThinkbotEnv {
  * As before, no model found a cause for the August report. It is 107 days
  * old and the tools' windows (workerHealth's 24h, the deploy feed) no longer
  * reach it; the better ones said so rather than guessing.
+ *
+ * Moved to the -1214 snapshot on 2026-12-23. Not a new choice of model:
+ * from 2026-12-28 Cloudflare serves -1214 for the -1017 id as well, so this
+ * names what runs.
  */
-export const DEFAULT_MODEL = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
+export const DEFAULT_MODEL = "@cf/deepseek-ai/deepseek-v4.1-flash-1214";
+
+/**
+ * Answers any single call DEFAULT_MODEL refuses (agent-ops.ts).
+ *
+ * DeepSeek's quota is small and shared by every Worker on the account: on
+ * 2026-12-23 other traffic held it at the limit for seven minutes, and every
+ * turn started then died on its first call with "3021: rate limiting". Gemma
+ * has a separate, far larger quota, and was the other model in the table
+ * above that always named a tool that had failed.
+ */
+export const FALLBACK_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 
 /** Session id used for alerts, so triage shares one continuous history. */
 export const OPS_SESSION = "ops";

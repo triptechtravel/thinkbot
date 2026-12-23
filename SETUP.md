@@ -13,7 +13,7 @@ npx wrangler dev --remote     # --remote: the AI binding has no local mode
 
 ## Model
 
-Defaults to `@cf/deepseek-ai/deepseek-v4.1-flash-1017` (`DEFAULT_MODEL` in
+Defaults to `@cf/deepseek-ai/deepseek-v4.1-flash-1214` (`DEFAULT_MODEL` in
 `src/config.ts`, which records why), chosen for tool calling. Override
 without a code change:
 

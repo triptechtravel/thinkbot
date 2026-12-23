@@ -49,8 +49,11 @@ const unauthorized = () => new Response("unauthorized", { status: 401 });
  * How long a triage turn gets before its silence is recorded as such. Generous
  * — a turn that makes several tool calls is legitimately slow — but finite, so
  * a hang is a log line rather than nothing at all.
+ *
+ * Sized for a turn FALLBACK_MODEL answers: measured 2026-12-23 at 45-177s,
+ * with one past 200s. The queue consumer itself gets 15 minutes.
  */
-const TRIAGE_TIMEOUT_MS = 120_000;
+const TRIAGE_TIMEOUT_MS = 300_000;
 const notConfigured = () => new Response("not configured", { status: 404 });
 
 export async function handleTelegram(
@@ -221,7 +224,7 @@ export async function handleE2eDryRun(
     posted: verdict.text,
     reason: verdict.reason ?? null,
     steps: result.steps,
-    model: model ?? env.MODEL ?? DEFAULT_MODEL,
+    model: result.model ?? model ?? env.MODEL ?? DEFAULT_MODEL,
     ms: Date.now() - started
   });
 }
@@ -370,7 +373,7 @@ export async function answerChat(
     trigger: job.text,
     destination: describeTarget(env, job.target),
     text,
-    model: env.MODEL ?? DEFAULT_MODEL,
+    model: result?.model ?? env.MODEL ?? DEFAULT_MODEL,
     steps: result?.steps ?? null,
     tools: result?.tools ?? null,
     ms: Date.now() - started,
@@ -452,7 +455,7 @@ async function runTriageTurn(
           text: verdict.text,
           raw: result.text,
           reason: verdict.reason ?? null,
-          model,
+          model: result.model ?? model,
           steps: result.steps,
           tools: result.tools ?? [],
           ms: Date.now() - started

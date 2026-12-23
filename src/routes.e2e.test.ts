@@ -154,13 +154,13 @@ describe("triageE2eReport", () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
 
     const done = triageE2eReport(env, report);
-    await vi.advanceTimersByTimeAsync(120_000);
+    await vi.advanceTimersByTimeAsync(300_000);
     await done;
 
     expect(postSlack).not.toHaveBeenCalled();
     expect(errors).toHaveBeenCalledWith(
       "[e2e] triage did not finish within",
-      120_000,
+      300_000,
       "ms"
     );
 
